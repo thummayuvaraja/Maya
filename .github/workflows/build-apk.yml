@@ -1,0 +1,50 @@
+name: Build Maya APK
+
+on:
+  push:
+    branches: [ "main", "master" ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Auto-unpack Maya starter zip (runs once)
+        run: |
+          if [ -f "Maya-v1.0-starter.zip" ]; then
+            unzip -o Maya-v1.0-starter.zip -x ".github/workflows/build-apk.yml" -d .
+            rm -f Maya-v1.0-starter.zip
+            git config user.name "github-actions[bot]"
+            git config user.email "github-actions[bot]@users.noreply.github.com"
+            git add -A
+            git commit -m "Unpack Maya v1.0 starter files [skip ci]"
+            git push
+          fi
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle 8.9
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Build Debug APK
+        run: gradle assembleDebug --stacktrace
+
+      - name: Upload Maya APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Maya-v1.0-APK
+          path: app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 30
