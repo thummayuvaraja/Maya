@@ -10,52 +10,46 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
 object MayaColors {
-    val Background = Color(0xFF070A14)
-    val BackgroundBottom = Color(0xFF0D1326)
-    val GlassSurface = Color(0x26FFFFFF)
-    val GlassSurfaceStrong = Color(0x38FFFFFF)
-    val GlassBorder = Color(0x3DFFFFFF)
-    val GlassCard = Color(0xFF12182D)
-    val PrimaryCyan = Color(0xFF5CE1E6)
-    val PrimaryViolet = Color(0xFF8B7CFF)
-    val BlushPink = Color(0xFFFF8FAB)
-    val WarmGold = Color(0xFFFFD166)
-    val MintGreen = Color(0xFF4ADE80)
-    val AlertCoral = Color(0xFFFF6B6B)
-    val TextPrimary = Color(0xFFF4F7FF)
-    val TextSecondary = Color(0xFFB3BED8)
-    val TextMuted = Color(0xFF7B87A6)
+    val Void = Color(0xFF03050C)
+    val DeepNavy = Color(0xFF080D1D)
+    val Surface = Color(0xFF0E1428)
+    val SurfaceElevated = Color(0xFF151D38)
+    val Glass = Color(0x1FFFFFFF)
+    val GlassBorder = Color(0x2BFFFFFF)
+    val Cyan = Color(0xFF5CE1E6)
+    val Violet = Color(0xFF8B7CFF)
+    val Rose = Color(0xFFFF8FAB)
+    val Gold = Color(0xFFFFD166)
+    val Mint = Color(0xFF4ADE80)
+    val Coral = Color(0xFFFF6B6B)
+    val TextPrimary = Color(0xFFF6F8FF)
+    val TextSecondary = Color(0xFF9BA8C7)
+    val TextMuted = Color(0xFF637091)
 }
 
-private val MayaColorScheme = darkColorScheme(
-    primary = MayaColors.PrimaryCyan,
-    secondary = MayaColors.PrimaryViolet,
-    tertiary = MayaColors.BlushPink,
-    background = MayaColors.Background,
-    surface = MayaColors.GlassCard,
-    onPrimary = Color(0xFF050811),
+private val MayaScheme = darkColorScheme(
+    primary = MayaColors.Cyan,
+    secondary = MayaColors.Violet,
+    tertiary = MayaColors.Rose,
+    background = MayaColors.Void,
+    surface = MayaColors.Surface,
+    onPrimary = MayaColors.Void,
     onSecondary = Color.White,
     onBackground = MayaColors.TextPrimary,
     onSurface = MayaColors.TextPrimary,
     onSurfaceVariant = MayaColors.TextSecondary,
-    error = MayaColors.AlertCoral
+    error = MayaColors.Coral
 )
 
-private val MayaTypography = Typography(
+private val MayaType = Typography(
     headlineMedium = TextStyle(
-        fontSize = 26.sp,
+        fontSize = 24.sp,
         fontWeight = FontWeight.Bold,
         letterSpacing = (-0.5).sp,
         color = MayaColors.TextPrimary
     ),
-    titleLarge = TextStyle(
-        fontSize = 20.sp,
-        fontWeight = FontWeight.SemiBold,
-        letterSpacing = (-0.3).sp,
-        color = MayaColors.TextPrimary
-    ),
     titleMedium = TextStyle(
-        fontSize = 16.sp,
+        fontSize = 15.5.sp,
         fontWeight = FontWeight.SemiBold,
         color = MayaColors.TextPrimary
     ),
@@ -65,14 +59,13 @@ private val MayaTypography = Typography(
         color = MayaColors.TextPrimary
     ),
     bodyMedium = TextStyle(
-        fontSize = 13.5.sp,
-        lineHeight = 19.sp,
+        fontSize = 13.sp,
+        lineHeight = 18.sp,
         color = MayaColors.TextSecondary
     ),
     labelMedium = TextStyle(
-        fontSize = 12.sp,
+        fontSize = 11.5.sp,
         fontWeight = FontWeight.Medium,
-        letterSpacing = 0.2.sp,
         color = MayaColors.TextSecondary
     )
 )
@@ -80,8 +73,8 @@ private val MayaTypography = Typography(
 @Composable
 fun MayaTheme(content: @Composable () -> Unit) {
     MaterialTheme(
-        colorScheme = MayaColorScheme,
-        typography = MayaTypography,
+        colorScheme = MayaScheme,
+        typography = MayaType,
         content = content
     )
 }

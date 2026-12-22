@@ -45,93 +45,109 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
+/**
+ * 144Hz GPU-accelerated floating companion stage with:
+ * - Jarvis-style rotating orbital arc rings & drifting bokeh particles
+ * - Audio-reactive halo driven by live mic/speaker voiceLevel (0f..1f)
+ * - Armless, sculpted, glossy floating Boo wisp + Cloud, Mochi, and Star
+ */
 @Composable
 fun CharacterStage(
     character: MayaCharacter,
     expression: MayaExpression,
+    voiceLevel: Float,
+    isLive: Boolean,
     onTap: () -> Unit,
     onDoubleTap: () -> Unit,
     onLongPress: () -> Unit,
     modifier: Modifier = Modifier,
-    stageSize: Dp = 240.dp
+    stageSize: Dp = 320.dp
 ) {
-    val infinite = rememberInfiniteTransition(label = "character_loop")
+    val loop = rememberInfiniteTransition(label = "jarvis_stage")
 
-    val hoverPhase by infinite.animateFloat(
+    val hover by loop.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 2600, easing = FastOutSlowInEasing),
+            animation = tween(2900, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse
         ),
         label = "hover"
     )
 
-    val wavePhase by infinite.animateFloat(
-        initialValue = -1f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 480, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "wave"
-    )
-
-    val pulsePhase by infinite.animateFloat(
+    val foldWave by loop.animateFloat(
         initialValue = 0f,
-        targetValue = 1f,
+        targetValue = (2f * PI).toFloat(),
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1200, easing = LinearEasing),
+            animation = tween(2400, easing = LinearEasing),
             repeatMode = RepeatMode.Restart
         ),
-        label = "pulse"
+        label = "folds"
+    )
+
+    val orbitAngle by loop.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(11000, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "orbit"
+    )
+
+    val reverseOrbit by loop.animateFloat(
+        initialValue = 360f,
+        targetValue = 0f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(16000, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "rev_orbit"
+    )
+
+    val smoothLevel by animateFloatAsState(
+        targetValue = voiceLevel.coerceIn(0f, 1f),
+        animationSpec = spring(dampingRatio = 0.65f, stiffness = 420f),
+        label = "voice_lvl"
     )
 
     var isBlinking by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         while (true) {
-            delay(3200)
+            delay(3400)
             isBlinking = true
-            delay(140)
+            delay(130)
             isBlinking = false
         }
     }
 
     var dragX by remember { mutableFloatStateOf(0f) }
     var dragY by remember { mutableFloatStateOf(0f) }
-    val springX by animateFloatAsState(dragX, spring(dampingRatio = 0.55f, stiffness = 280f), label = "dx")
-    val springY by animateFloatAsState(dragY, spring(dampingRatio = 0.55f, stiffness = 280f), label = "dy")
+    val springX by animateFloatAsState(dragX, spring(dampingRatio = 0.52f, stiffness = 260f), label = "dx")
+    val springY by animateFloatAsState(dragY, spring(dampingRatio = 0.52f, stiffness = 260f), label = "dy")
 
-    val spinTarget = if (expression == MayaExpression.SPIN) 360f else 0f
-    val spinDegrees by animateFloatAsState(
-        targetValue = spinTarget,
+    val spinDeg by animateFloatAsState(
+        targetValue = if (expression == MayaExpression.SPIN) 360f else 0f,
         animationSpec = if (expression == MayaExpression.SPIN) {
-            tween(durationMillis = 680, easing = FastOutSlowInEasing)
+            tween(680, easing = FastOutSlowInEasing)
         } else {
-            tween(durationMillis = 200)
+            tween(180)
         },
         label = "spin"
     )
 
-    val tiltTarget = when (expression) {
-        MayaExpression.WINK -> -9f
-        MayaExpression.THINKING -> 8f
-        MayaExpression.TONGUE -> 5f
-        else -> 0f
-    }
-    val tilt by animateFloatAsState(tiltTarget, spring(dampingRatio = 0.5f), label = "tilt")
-
-    val bounceScale by animateFloatAsState(
+    val tilt by animateFloatAsState(
         targetValue = when (expression) {
-            MayaExpression.LISTENING -> 1.07f
-            MayaExpression.SPEAKING -> 1.04f
-            MayaExpression.TONGUE -> 1.08f
-            MayaExpression.WINK -> 1.03f
-            else -> 1f
+            MayaExpression.WINK -> -8f
+            MayaExpression.THINKING -> 7f
+            MayaExpression.TONGUE -> 5f
+            else -> sin(foldWave) * 1.6f
         },
-        animationSpec = spring(dampingRatio = 0.45f, stiffness = 320f),
-        label = "scale"
+        animationSpec = spring(dampingRatio = 0.55f),
+        label = "tilt"
     )
+
+    val breathScale = 1f + sin(foldWave) * 0.018f + smoothLevel * 0.08f
 
     Box(
         modifier = modifier
@@ -145,22 +161,119 @@ fun CharacterStage(
             }
             .pointerInput(Unit) {
                 detectDragGestures(
-                    onDragEnd = {
-                        dragX = 0f
-                        dragY = 0f
-                    },
-                    onDragCancel = {
-                        dragX = 0f
-                        dragY = 0f
-                    }
-                ) { change, dragAmount ->
+                    onDragEnd = { dragX = 0f; dragY = 0f },
+                    onDragCancel = { dragX = 0f; dragY = 0f }
+                ) { change, amt ->
                     change.consume()
-                    dragX = (dragX + dragAmount.x).coerceIn(-90f, 90f)
-                    dragY = (dragY + dragAmount.y).coerceIn(-60f, 60f)
+                    dragX = (dragX + amt.x).coerceIn(-100f, 100f)
+                    dragY = (dragY + amt.y).coerceIn(-70f, 70f)
                 }
             },
         contentAlignment = Alignment.Center
     ) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val w = size.width
+            val h = size.height
+            val cx = w / 2f
+            val cy = h * 0.48f
+
+            val accent = when (character) {
+                MayaCharacter.BOO -> Color(0xFF5CE1E6)
+                MayaCharacter.CLOUD -> Color(0xFF7CC6FF)
+                MayaCharacter.MOCHI -> Color(0xFFA78BFA)
+                MayaCharacter.STAR -> Color(0xFFFFD166)
+            }
+
+            // Deep volumetric energy halo (pulses with real speech)
+            val glowRadius = w * (0.43f + smoothLevel * 0.09f)
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        accent.copy(alpha = if (isLive) 0.28f + smoothLevel * 0.24f else 0.16f),
+                        Color(0xFF8B7CFF).copy(alpha = 0.09f),
+                        Color.Transparent
+                    ),
+                    center = Offset(cx, cy),
+                    radius = glowRadius
+                ),
+                radius = glowRadius,
+                center = Offset(cx, cy)
+            )
+
+            // Jarvis outer rotating segmented arc ring
+            val outerR = w * (0.40f + smoothLevel * 0.035f)
+            val outerRect = Size(outerR * 2f, outerR * 2f)
+            val outerTL = Offset(cx - outerR, cy - outerR)
+            rotate(degrees = orbitAngle, pivot = Offset(cx, cy)) {
+                drawArc(
+                    color = accent.copy(alpha = 0.55f),
+                    startAngle = 0f,
+                    sweepAngle = 72f,
+                    useCenter = false,
+                    topLeft = outerTL,
+                    size = outerRect,
+                    style = Stroke(width = 2.4f, cap = StrokeCap.Round)
+                )
+                drawArc(
+                    color = accent.copy(alpha = 0.28f),
+                    startAngle = 120f,
+                    sweepAngle = 110f,
+                    useCenter = false,
+                    topLeft = outerTL,
+                    size = outerRect,
+                    style = Stroke(width = 1.6f, cap = StrokeCap.Round)
+                )
+                drawArc(
+                    color = Color(0xFF8B7CFF).copy(alpha = 0.50f),
+                    startAngle = 270f,
+                    sweepAngle = 55f,
+                    useCenter = false,
+                    topLeft = outerTL,
+                    size = outerRect,
+                    style = Stroke(width = 2.2f, cap = StrokeCap.Round)
+                )
+            }
+
+            // Inner counter-rotating Jarvis halo ring
+            val innerR = w * (0.33f + smoothLevel * 0.05f)
+            val innerRect = Size(innerR * 2f, innerR * 2f)
+            val innerTL = Offset(cx - innerR, cy - innerR)
+            rotate(degrees = reverseOrbit, pivot = Offset(cx, cy)) {
+                drawArc(
+                    color = Color.White.copy(alpha = if (isLive) 0.34f else 0.16f),
+                    startAngle = 25f,
+                    sweepAngle = 95f,
+                    useCenter = false,
+                    topLeft = innerTL,
+                    size = innerRect,
+                    style = Stroke(width = 1.4f, cap = StrokeCap.Round)
+                )
+                drawArc(
+                    color = accent.copy(alpha = 0.42f),
+                    startAngle = 200f,
+                    sweepAngle = 80f,
+                    useCenter = false,
+                    topLeft = innerTL,
+                    size = innerRect,
+                    style = Stroke(width = 1.8f, cap = StrokeCap.Round)
+                )
+            }
+
+            // Subtle drifting ambient starlight particles
+            for (i in 0 until 8) {
+                val a = (orbitAngle * 0.5f + i * 45f) * (PI / 180.0)
+                val pr = w * (0.37f + (i % 3) * 0.045f)
+                val px = cx + (cos(a) * pr).toFloat()
+                val py = cy + (sin(a) * pr).toFloat()
+                drawCircle(
+                    color = (if (i % 2 == 0) accent else Color.White).copy(alpha = 0.35f + (i % 2) * 0.25f),
+                    radius = if (i % 3 == 0) 3.2f else 2f,
+                    center = Offset(px, py)
+                )
+            }
+        }
+
+        // Character layer with independent 3D spring drag, spin & breathing
         Canvas(
             modifier = Modifier
                 .fillMaxSize()
@@ -168,60 +281,37 @@ fun CharacterStage(
                     translationX = springX
                     translationY = springY
                     rotationZ = tilt
-                    rotationY = spinDegrees
-                    scaleX = bounceScale
-                    scaleY = bounceScale
-                    cameraDistance = 14f * density
+                    rotationY = spinDeg
+                    scaleX = breathScale
+                    scaleY = breathScale
+                    cameraDistance = 16f * density
                 }
         ) {
             val w = size.width
             val h = size.height
             val cx = w / 2f
-            val hoverOffset = (hoverPhase - 0.5f) * h * 0.08f
-            val cy = h * 0.46f + hoverOffset
-
-            // Ambient radial halo
-            val haloColor = when (character) {
-                MayaCharacter.BOO -> Color(0xFF5CE1E6)
-                MayaCharacter.CLOUD -> Color(0xFF7CC6FF)
-                MayaCharacter.MOCHI -> Color(0xFFA78BFA)
-                MayaCharacter.STAR -> Color(0xFFFFD166)
-            }
-            val haloAlpha = if (expression == MayaExpression.LISTENING || expression == MayaExpression.SPEAKING) {
-                0.38f + 0.16f * sin(pulsePhase * 2f * PI.toFloat())
-            } else {
-                0.24f
-            }
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(haloColor.copy(alpha = haloAlpha), Color.Transparent),
-                    center = Offset(cx, cy),
-                    radius = w * 0.48f
-                ),
-                radius = w * 0.48f,
-                center = Offset(cx, cy)
-            )
+            val floatY = (hover - 0.5f) * h * 0.055f
+            val cy = h * 0.47f + floatY
 
             // Soft floating shadow underneath
-            val shadowScale = 1f - (hoverPhase * 0.18f)
+            val shadowScale = 1f - hover * 0.16f
             drawOval(
-                color = Color(0xFF000000).copy(alpha = 0.45f),
-                topLeft = Offset(cx - w * 0.22f * shadowScale, h * 0.84f),
-                size = Size(w * 0.44f * shadowScale, h * 0.075f * shadowScale)
+                color = Color.Black.copy(alpha = 0.52f),
+                topLeft = Offset(cx - w * 0.14f * shadowScale, h * 0.72f),
+                size = Size(w * 0.28f * shadowScale, h * 0.042f * shadowScale)
             )
 
             when (character) {
-                MayaCharacter.BOO -> drawBoo(cx, cy, w, wavePhase, expression)
-                MayaCharacter.CLOUD -> drawCloud(cx, cy, w, wavePhase, expression)
-                MayaCharacter.MOCHI -> drawMochi(cx, cy, w, wavePhase, expression)
-                MayaCharacter.STAR -> drawStar(cx, cy, w, hoverPhase, expression)
+                MayaCharacter.BOO -> drawArmlessBoo(cx, cy, w * 0.62f, foldWave)
+                MayaCharacter.CLOUD -> drawSleekCloud(cx, cy, w * 0.62f)
+                MayaCharacter.MOCHI -> drawSleekMochi(cx, cy, w * 0.60f, foldWave)
+                MayaCharacter.STAR -> drawSleekStar(cx, cy, w * 0.60f)
             }
 
-            // Shared glossy expressive face
-            drawFace(
+            drawExpressiveFace(
                 cx = cx,
-                cy = if (character == MayaCharacter.MOCHI) cy + w * 0.01f else cy + w * 0.005f,
-                scale = w / 240f,
+                cy = cy + w * 0.005f,
+                scale = w / 340f,
                 isBlinking = isBlinking,
                 expression = expression,
                 isDarkFace = character == MayaCharacter.MOCHI
@@ -230,213 +320,157 @@ fun CharacterStage(
     }
 }
 
-private fun DrawScope.drawBoo(
-    cx: Float,
-    cy: Float,
-    w: Float,
-    wavePhase: Float,
-    expression: MayaExpression
-) {
-    val r = w * 0.25f
+/**
+ * Sleek, ARMLESS sculpted floating ghost wisp with animated translucent folds & rim lighting.
+ */
+private fun DrawScope.drawArmlessBoo(cx: Float, cy: Float, size: Float, phase: Float) {
+    val r = size * 0.28f
+    val w1 = sin(phase) * r * 0.08f
+    val w2 = cos(phase * 1.1f) * r * 0.08f
+    val w3 = sin(phase + 1.4f) * r * 0.07f
 
-    // Left arm
-    val leftArmAngle = if (expression == MayaExpression.WAVE) -38f + wavePhase * 22f else -22f
-    rotate(degrees = leftArmAngle, pivot = Offset(cx - r * 0.78f, cy + r * 0.05f)) {
-        drawOval(
-            brush = Brush.linearGradient(
-                colors = listOf(Color(0xFFFFFFFF), Color(0xFFD6E2F5))
-            ),
-            topLeft = Offset(cx - r * 1.48f, cy - r * 0.10f),
-            size = Size(r * 0.75f, r * 0.38f)
-        )
-    }
-
-    // Right arm
-    val rightArmAngle = if (expression == MayaExpression.WAVE) 38f - wavePhase * 24f else 22f
-    rotate(degrees = rightArmAngle, pivot = Offset(cx + r * 0.78f, cy + r * 0.05f)) {
-        drawOval(
-            brush = Brush.linearGradient(
-                colors = listOf(Color(0xFFFFFFFF), Color(0xFFD6E2F5))
-            ),
-            topLeft = Offset(cx + r * 0.73f, cy - r * 0.10f),
-            size = Size(r * 0.75f, r * 0.38f)
-        )
-    }
-
-    // Glossy wavy ghost body
-    val path = Path().apply {
-        moveTo(cx - r * 0.92f, cy + r * 0.78f)
+    val body = Path().apply {
+        moveTo(cx - r * 0.90f, cy + r * 0.80f + w1)
         cubicTo(
-            cx - r * 0.98f, cy - r * 0.10f,
-            cx - r * 0.86f, cy - r * 1.05f,
-            cx, cy - r * 1.05f
+            cx - r * 0.96f, cy - r * 0.08f,
+            cx - r * 0.84f, cy - r * 1.08f,
+            cx, cy - r * 1.08f
         )
         cubicTo(
-            cx + r * 0.86f, cy - r * 1.05f,
-            cx + r * 0.98f, cy - r * 0.10f,
-            cx + r * 0.94f, cy + r * 0.78f
+            cx + r * 0.84f, cy - r * 1.08f,
+            cx + r * 0.96f, cy - r * 0.08f,
+            cx + r * 0.90f, cy + r * 0.80f - w1
         )
-        // Wavy bottom hem
-        quadraticTo(cx + r * 0.68f, cy + r * 1.08f, cx + r * 0.44f, cy + r * 0.84f)
-        quadraticTo(cx + r * 0.20f, cy + r * 1.12f, cx, cy + r * 0.86f)
-        quadraticTo(cx - r * 0.24f, cy + r * 1.12f, cx - r * 0.48f, cy + r * 0.84f)
-        quadraticTo(cx - r * 0.72f, cy + r * 1.06f, cx - r * 0.92f, cy + r * 0.78f)
+        // Smooth flowing armless bottom curtain folds
+        quadraticTo(cx + r * 0.68f, cy + r * 1.16f + w2, cx + r * 0.44f, cy + r * 0.88f)
+        quadraticTo(cx + r * 0.22f, cy + r * 1.20f - w3, cx, cy + r * 0.90f + w2)
+        quadraticTo(cx - r * 0.22f, cy + r * 1.20f + w3, cx - r * 0.44f, cy + r * 0.88f)
+        quadraticTo(cx - r * 0.68f, cy + r * 1.16f - w2, cx - r * 0.90f, cy + r * 0.80f + w1)
         close()
     }
 
+    // Main volumetric porcelain gradient
     drawPath(
-        path = path,
+        path = body,
         brush = Brush.radialGradient(
             colors = listOf(
                 Color(0xFFFFFFFF),
-                Color(0xFFEAF1FF),
-                Color(0xFFC3D0EC)
+                Color(0xFFEAF2FF),
+                Color(0xFFC5D6F4),
+                Color(0xFF93ACD8)
             ),
-            center = Offset(cx - r * 0.28f, cy - r * 0.45f),
-            radius = r * 1.85f
+            center = Offset(cx - r * 0.30f, cy - r * 0.52f),
+            radius = r * 2.05f
         )
     )
 
-    // Top-left glossy specular highlight
+    // Subtle cool cyan rim highlight along silhouette
+    drawPath(
+        path = body,
+        color = Color(0xFF5CE1E6).copy(alpha = 0.28f),
+        style = Stroke(width = 2.6f)
+    )
+
+    // Vertical soft cloth fold shading lines for 3D depth
+    drawLine(
+        color = Color(0xFF9CB3DE).copy(alpha = 0.32f),
+        start = Offset(cx - r * 0.38f, cy + r * 0.28f),
+        end = Offset(cx - r * 0.44f, cy + r * 0.84f),
+        strokeWidth = 5f,
+        cap = StrokeCap.Round
+    )
+    drawLine(
+        color = Color(0xFF9CB3DE).copy(alpha = 0.32f),
+        start = Offset(cx + r * 0.38f, cy + r * 0.28f),
+        end = Offset(cx + r * 0.44f, cy + r * 0.84f),
+        strokeWidth = 5f,
+        cap = StrokeCap.Round
+    )
+
+    // Glossy top-left studio specular sheen
     drawOval(
-        color = Color.White.copy(alpha = 0.72f),
-        topLeft = Offset(cx - r * 0.46f, cy - r * 0.84f),
-        size = Size(r * 0.46f, r * 0.20f)
+        color = Color.White.copy(alpha = 0.82f),
+        topLeft = Offset(cx - r * 0.44f, cy - r * 0.84f),
+        size = Size(r * 0.48f, r * 0.19f)
+    )
+    drawCircle(
+        color = Color.White.copy(alpha = 0.65f),
+        radius = r * 0.08f,
+        center = Offset(cx + r * 0.18f, cy - r * 0.72f)
     )
 }
 
-private fun DrawScope.drawCloud(
-    cx: Float,
-    cy: Float,
-    w: Float,
-    wavePhase: Float,
-    expression: MayaExpression
-) {
-    val r = w * 0.22f
-    val puffBrush = Brush.radialGradient(
-        colors = listOf(Color(0xFFFFFFFF), Color(0xFFD9F1FF), Color(0xFF9AC9F7)),
-        center = Offset(cx - r * 0.3f, cy - r * 0.4f),
-        radius = r * 2.1f
+private fun DrawScope.drawSleekCloud(cx: Float, cy: Float, size: Float) {
+    val r = size * 0.24f
+    val brush = Brush.radialGradient(
+        colors = listOf(Color(0xFFFFFFFF), Color(0xFFDCF2FF), Color(0xFF8CC4F7)),
+        center = Offset(cx - r * 0.32f, cy - r * 0.4f),
+        radius = r * 2.2f
     )
-    drawCircle(puffBrush, radius = r * 0.95f, center = Offset(cx, cy - r * 0.15f))
-    drawCircle(puffBrush, radius = r * 0.76f, center = Offset(cx - r * 0.85f, cy + r * 0.14f))
-    drawCircle(puffBrush, radius = r * 0.76f, center = Offset(cx + r * 0.85f, cy + r * 0.14f))
-    drawCircle(puffBrush, radius = r * 0.68f, center = Offset(cx - r * 0.42f, cy + r * 0.45f))
-    drawCircle(puffBrush, radius = r * 0.68f, center = Offset(cx + r * 0.42f, cy + r * 0.45f))
-
-    // Cute tiny waving puffs
-    if (expression == MayaExpression.WAVE) {
-        drawCircle(
-            color = Color(0xFFE7F6FF),
-            radius = r * 0.24f,
-            center = Offset(cx + r * 1.48f, cy - r * 0.15f + wavePhase * r * 0.2f)
-        )
-    }
-
+    drawCircle(brush, radius = r * 0.96f, center = Offset(cx, cy - r * 0.14f))
+    drawCircle(brush, radius = r * 0.76f, center = Offset(cx - r * 0.82f, cy + r * 0.18f))
+    drawCircle(brush, radius = r * 0.76f, center = Offset(cx + r * 0.82f, cy + r * 0.18f))
+    drawCircle(brush, radius = r * 0.68f, center = Offset(cx - r * 0.38f, cy + r * 0.45f))
+    drawCircle(brush, radius = r * 0.68f, center = Offset(cx + r * 0.38f, cy + r * 0.45f))
     drawOval(
-        color = Color.White.copy(alpha = 0.75f),
-        topLeft = Offset(cx - r * 0.55f, cy - r * 0.82f),
-        size = Size(r * 0.55f, r * 0.22f)
+        color = Color.White.copy(alpha = 0.78f),
+        topLeft = Offset(cx - r * 0.48f, cy - r * 0.80f),
+        size = Size(r * 0.54f, r * 0.20f)
     )
 }
 
-private fun DrawScope.drawMochi(
-    cx: Float,
-    cy: Float,
-    w: Float,
-    wavePhase: Float,
-    expression: MayaExpression
-) {
-    val r = w * 0.25f
-
-    // Antenna
-    val antTilt = if (expression == MayaExpression.WAVE || expression == MayaExpression.SPIN) wavePhase * 8f else 0f
+private fun DrawScope.drawSleekMochi(cx: Float, cy: Float, size: Float, phase: Float) {
+    val r = size * 0.26f
+    val antSway = sin(phase) * 5f
     drawLine(
         color = Color(0xFFD8DDF2),
         start = Offset(cx, cy - r * 0.78f),
-        end = Offset(cx + antTilt, cy - r * 1.28f),
-        strokeWidth = r * 0.12f,
+        end = Offset(cx + antSway, cy - r * 1.24f),
+        strokeWidth = 4f,
         cap = StrokeCap.Round
     )
-    drawCircle(
-        color = Color(0xFF5CE1E6),
-        radius = r * 0.17f,
-        center = Offset(cx + antTilt, cy - r * 1.32f)
-    )
-
-    // Rounded glossy mini-bot shell
+    drawCircle(Color(0xFF5CE1E6), radius = r * 0.16f, center = Offset(cx + antSway, cy - r * 1.28f))
     drawRoundRect(
         brush = Brush.radialGradient(
-            colors = listOf(Color(0xFFFFFFFF), Color(0xFFECE9FF), Color(0xFFC4B5FD)),
-            center = Offset(cx - r * 0.3f, cy - r * 0.4f),
-            radius = r * 1.9f
+            colors = listOf(Color(0xFFFFFFFF), Color(0xFFECE9FF), Color(0xFFB5A4FA)),
+            center = Offset(cx - r * 0.3f, cy - r * 0.42f),
+            radius = r * 1.95f
         ),
-        topLeft = Offset(cx - r * 1.05f, cy - r * 0.82f),
-        size = Size(r * 2.1f, r * 1.65f),
-        cornerRadius = CornerRadius(r * 0.72f, r * 0.72f)
+        topLeft = Offset(cx - r * 1.02f, cy - r * 0.80f),
+        size = Size(r * 2.04f, r * 1.62f),
+        cornerRadius = CornerRadius(r * 0.74f, r * 0.74f)
     )
-
-    // Glossy dark visor screen
     drawRoundRect(
-        brush = Brush.verticalGradient(
-            colors = listOf(Color(0xFF161D36), Color(0xFF0A0E1E))
-        ),
-        topLeft = Offset(cx - r * 0.82f, cy - r * 0.50f),
-        size = Size(r * 1.64f, r * 1.02f),
+        brush = Brush.verticalGradient(listOf(Color(0xFF161D36), Color(0xFF070A16))),
+        topLeft = Offset(cx - r * 0.80f, cy - r * 0.48f),
+        size = Size(r * 1.60f, r * 0.98f),
         cornerRadius = CornerRadius(r * 0.42f, r * 0.42f)
-    )
-
-    // Side ear buds
-    drawRoundRect(
-        color = Color(0xFF8B7CFF),
-        topLeft = Offset(cx - r * 1.26f, cy - r * 0.25f),
-        size = Size(r * 0.28f, r * 0.55f),
-        cornerRadius = CornerRadius(r * 0.14f, r * 0.14f)
-    )
-    drawRoundRect(
-        color = Color(0xFF8B7CFF),
-        topLeft = Offset(cx + r * 0.98f, cy - r * 0.25f),
-        size = Size(r * 0.28f, r * 0.55f),
-        cornerRadius = CornerRadius(r * 0.14f, r * 0.14f)
     )
 }
 
-private fun DrawScope.drawStar(
-    cx: Float,
-    cy: Float,
-    w: Float,
-    hoverPhase: Float,
-    expression: MayaExpression
-) {
-    val outer = w * 0.31f
-    val inner = outer * 0.58f
+private fun DrawScope.drawSleekStar(cx: Float, cy: Float, size: Float) {
+    val outer = size * 0.34f
+    val inner = outer * 0.56f
     val path = Path()
     for (i in 0 until 10) {
-        val angle = -PI / 2.0 + i * (PI / 5.0)
-        val radius = if (i % 2 == 0) outer else inner
-        val x = cx + (cos(angle) * radius).toFloat()
-        val y = cy + (sin(angle) * radius).toFloat()
+        val a = -PI / 2.0 + i * (PI / 5.0)
+        val rad = if (i % 2 == 0) outer else inner
+        val x = cx + (cos(a) * rad).toFloat()
+        val y = cy + (sin(a) * rad).toFloat()
         if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
     }
     path.close()
-
     drawPath(
         path = path,
         brush = Brush.radialGradient(
-            colors = listOf(Color(0xFFFFF5CC), Color(0xFFFFD166), Color(0xFFF59E0B)),
-            center = Offset(cx - outer * 0.2f, cy - outer * 0.25f),
-            radius = outer * 1.3f
+            colors = listOf(Color(0xFFFFF7D6), Color(0xFFFFD166), Color(0xFFE8930C)),
+            center = Offset(cx - outer * 0.18f, cy - outer * 0.25f),
+            radius = outer * 1.35f
         )
     )
-
-    // Tiny sparkles around star
-    val sparkleAlpha = if (expression == MayaExpression.SPIN) 0.95f else 0.45f + hoverPhase * 0.4f
-    drawCircle(Color(0xFFFFF3B0).copy(alpha = sparkleAlpha), radius = 5f, center = Offset(cx - outer * 0.95f, cy - outer * 0.65f))
-    drawCircle(Color(0xFF5CE1E6).copy(alpha = sparkleAlpha), radius = 4f, center = Offset(cx + outer * 0.92f, cy - outer * 0.52f))
-    drawCircle(Color(0xFFFF8FAB).copy(alpha = sparkleAlpha), radius = 4.5f, center = Offset(cx + outer * 0.72f, cy + outer * 0.72f))
 }
 
-private fun DrawScope.drawFace(
+private fun DrawScope.drawExpressiveFace(
     cx: Float,
     cy: Float,
     scale: Float,
@@ -444,105 +478,51 @@ private fun DrawScope.drawFace(
     expression: MayaExpression,
     isDarkFace: Boolean
 ) {
-    val eyeColor = if (isDarkFace) Color(0xFF5CE1E6) else Color(0xFF141827)
-    val eyeOffsetX = 21f * scale
-    val eyeY = cy - 6f * scale
+    val eyeColor = if (isDarkFace) Color(0xFF5CE1E6) else Color(0xFF111524)
+    val ex = 21f * scale
+    val ey = cy - 6f * scale
 
-    // Rosy cheeks
-    val cheekColor = if (isDarkFace) Color(0xFFFF8FAB).copy(alpha = 0.55f) else Color(0xFFFF8FAB).copy(alpha = 0.72f)
-    drawOval(
-        color = cheekColor,
-        topLeft = Offset(cx - 42f * scale, eyeY + 12f * scale),
-        size = Size(16f * scale, 10f * scale)
-    )
-    drawOval(
-        color = cheekColor,
-        topLeft = Offset(cx + 26f * scale, eyeY + 12f * scale),
-        size = Size(16f * scale, 10f * scale)
-    )
+    // Soft rosy blush cheeks
+    val cheek = Color(0xFFFF8FAB).copy(alpha = if (isDarkFace) 0.50f else 0.72f)
+    drawOval(cheek, Offset(cx - 42f * scale, ey + 13f * scale), Size(15f * scale, 9f * scale))
+    drawOval(cheek, Offset(cx + 27f * scale, ey + 13f * scale), Size(15f * scale, 9f * scale))
 
     // Left eye
     if (isBlinking || expression == MayaExpression.THINKING) {
-        drawLine(
-            color = eyeColor,
-            start = Offset(cx - eyeOffsetX - 7f * scale, eyeY),
-            end = Offset(cx - eyeOffsetX + 7f * scale, eyeY),
-            strokeWidth = 3.6f * scale,
-            cap = StrokeCap.Round
-        )
+        drawLine(eyeColor, Offset(cx - ex - 7f * scale, ey), Offset(cx - ex + 7f * scale, ey), 3.6f * scale, StrokeCap.Round)
     } else {
-        drawOval(
-            color = eyeColor,
-            topLeft = Offset(cx - eyeOffsetX - 7.5f * scale, eyeY - 10f * scale),
-            size = Size(15f * scale, 20f * scale)
-        )
-        drawCircle(
-            color = Color.White,
-            radius = 3.2f * scale,
-            center = Offset(cx - eyeOffsetX - 2f * scale, eyeY - 4f * scale)
-        )
+        drawOval(eyeColor, Offset(cx - ex - 7.5f * scale, ey - 10.5f * scale), Size(15f * scale, 21f * scale))
+        drawCircle(Color.White, 3.3f * scale, Offset(cx - ex - 2f * scale, ey - 4.5f * scale))
     }
 
-    // Right eye (winks on WINK & TONGUE)
+    // Right eye
     if (isBlinking || expression == MayaExpression.WINK || expression == MayaExpression.TONGUE) {
-        val winkPath = Path().apply {
-            moveTo(cx + eyeOffsetX - 8f * scale, eyeY + 2f * scale)
-            quadraticTo(cx + eyeOffsetX, eyeY - 8f * scale, cx + eyeOffsetX + 8f * scale, eyeY + 2f * scale)
+        val wink = Path().apply {
+            moveTo(cx + ex - 8f * scale, ey + 2f * scale)
+            quadraticTo(cx + ex, ey - 8f * scale, cx + ex + 8f * scale, ey + 2f * scale)
         }
-        drawPath(
-            path = winkPath,
-            color = eyeColor,
-            style = Stroke(width = 3.8f * scale, cap = StrokeCap.Round)
-        )
+        drawPath(wink, eyeColor, style = Stroke(width = 3.8f * scale, cap = StrokeCap.Round))
     } else {
-        drawOval(
-            color = eyeColor,
-            topLeft = Offset(cx + eyeOffsetX - 7.5f * scale, eyeY - 10f * scale),
-            size = Size(15f * scale, 20f * scale)
-        )
-        drawCircle(
-            color = Color.White,
-            radius = 3.2f * scale,
-            center = Offset(cx + eyeOffsetX - 2f * scale, eyeY - 4f * scale)
-        )
+        drawOval(eyeColor, Offset(cx + ex - 7.5f * scale, ey - 10.5f * scale), Size(15f * scale, 21f * scale))
+        drawCircle(Color.White, 3.3f * scale, Offset(cx + ex - 2f * scale, ey - 4.5f * scale))
     }
 
-    // Mouth / Tongue
-    val mouthY = eyeY + 18f * scale
+    // Mouth / tongue
+    val my = ey + 18f * scale
     when (expression) {
         MayaExpression.TONGUE -> {
-            drawArc(
-                color = eyeColor,
-                startAngle = 0f,
-                sweepAngle = 180f,
-                useCenter = true,
-                topLeft = Offset(cx - 12f * scale, mouthY - 6f * scale),
-                size = Size(24f * scale, 16f * scale)
-            )
-            // Funny pink tongue
-            drawOval(
-                color = Color(0xFFFF6B8A),
-                topLeft = Offset(cx - 6f * scale, mouthY + 2f * scale),
-                size = Size(12f * scale, 13f * scale)
-            )
+            drawArc(eyeColor, 0f, 180f, true, Offset(cx - 11f * scale, my - 5f * scale), Size(22f * scale, 15f * scale))
+            drawOval(Color(0xFFFF6B8A), Offset(cx - 5.5f * scale, my + 2f * scale), Size(11f * scale, 12f * scale))
         }
-        MayaExpression.SPEAKING, MayaExpression.LISTENING -> {
-            drawOval(
-                color = eyeColor,
-                topLeft = Offset(cx - 7f * scale, mouthY - 3f * scale),
-                size = Size(14f * scale, 11f * scale)
-            )
+        MayaExpression.SPEAKING -> {
+            drawOval(eyeColor, Offset(cx - 6.5f * scale, my - 2f * scale), Size(13f * scale, 10f * scale))
         }
         else -> {
-            val smilePath = Path().apply {
-                moveTo(cx - 10f * scale, mouthY)
-                quadraticTo(cx, mouthY + 9f * scale, cx + 10f * scale, mouthY)
+            val smile = Path().apply {
+                moveTo(cx - 9.5f * scale, my)
+                quadraticTo(cx, my + 8.5f * scale, cx + 9.5f * scale, my)
             }
-            drawPath(
-                path = smilePath,
-                color = eyeColor,
-                style = Stroke(width = 3.2f * scale, cap = StrokeCap.Round)
-            )
+            drawPath(smile, eyeColor, style = Stroke(width = 3.1f * scale, cap = StrokeCap.Round))
         }
     }
 }

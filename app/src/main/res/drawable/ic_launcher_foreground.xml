@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Floating shadow -->
+    <path
+        android:pathData="M40,80 a14,3 0 1,0 28,0 a14,3 0 1,0 -28,0"
+        android:fillColor="#55000000" />
+    <!-- Sleek armless Boo wisp silhouette -->
+    <path
+        android:pathData="M34,67 C33,44 37,29 54,29 C71,29 75,44 74,67 Q68,75 63,68 Q58,76 54,69 Q50,76 45,68 Q40,75 34,67 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="radial"
+                android:centerX="47"
+                android:centerY="40"
+                android:gradientRadius="42">
+                <item android:color="#FFFFFFFF" android:offset="0" />
+                <item android:color="#FFE4EEFF" android:offset="0.58" />
+                <item android:color="#FFB3C7EE" android:offset="1" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Crisp specular highlight -->
+    <path
+        android:pathData="M44,36 a6,3 0 1,0 12,0 a6,3 0 1,0 -12,0"
+        android:fillColor="#CCFFFFFF" />
+    <!-- Rosy cheeks -->
+    <path
+        android:pathData="M41,54.5 a3.2,2 0 1,0 6.4,0 a3.2,2 0 1,0 -6.4,0"
+        android:fillColor="#CCFF8FAB" />
+    <path
+        android:pathData="M60.6,54.5 a3.2,2 0 1,0 6.4,0 a3.2,2 0 1,0 -6.4,0"
+        android:fillColor="#CCFF8FAB" />
+    <!-- Big glossy dark eyes -->
+    <path
+        android:pathData="M45,49 a3,4.2 0 1,0 6,0 a3,4.2 0 1,0 -6,0"
+        android:fillColor="#FF111524" />
+    <path
+        android:pathData="M57,49 a3,4.2 0 1,0 6,0 a3,4.2 0 1,0 -6,0"
+        android:fillColor="#FF111524" />
+    <!-- Eye catchlights -->
+    <path
+        android:pathData="M46.5,47.2 a1.1,1.1 0 1,0 2.2,0 a1.1,1.1 0 1,0 -2.2,0"
+        android:fillColor="#FFFFFFFF" />
+    <path
+        android:pathData="M58.5,47.2 a1.1,1.1 0 1,0 2.2,0 a1.1,1.1 0 1,0 -2.2,0"
+        android:fillColor="#FFFFFFFF" />
+    <!-- Tiny joyful smile -->
+    <path
+        android:pathData="M50.5,55 Q54,58.5 57.5,55"
+        android:strokeWidth="1.8"
+        android:strokeLineCap="round"
+        android:strokeColor="#FF111524"
+        android:fillColor="#00000000" />
+</vector>
