@@ -2,45 +2,68 @@ package com.maya.companion.ui.state
 
 import android.content.Context
 import androidx.compose.runtime.Immutable
+import org.json.JSONArray
+import org.json.JSONObject
+import java.util.UUID
 
 enum class MayaTab(val label: String) {
     HOME("Home"),
     CHAT("Chat"),
-    BOARD("Board"),
+    MEMORY("Memory"),
     SETTINGS("Settings")
 }
 
-enum class MayaCharacter(val displayName: String, val tagline: String) {
-    BOO("Boo", "Playful ghost buddy"),
-    CLOUD("Cloud", "Soft sky sprite"),
-    MOCHI("Mochi", "Mini cyber friend"),
-    STAR("Star", "Golden spark sprite")
+enum class MayaCharacter(val displayName: String) {
+    BOO("Boo"),
+    CLOUD("Cloud"),
+    MOCHI("Mochi"),
+    STAR("Star")
 }
 
-enum class MayaExpression(val label: String) {
-    IDLE("Chill"),
-    WAVE("Wave"),
-    WINK("Wink"),
-    TONGUE("Silly"),
-    SPIN("Spin"),
-    LISTENING("Listening"),
-    SPEAKING("Talking"),
-    THINKING("Thinking")
+enum class MayaExpression {
+    IDLE,
+    WAVE,
+    WINK,
+    TONGUE,
+    SPIN,
+    LISTENING,
+    SPEAKING,
+    THINKING
 }
 
-enum class FemaleVoice(val id: String, val label: String, val vibe: String) {
-    AOEDE("Aoede", "Aoede", "Warm & breezy"),
-    KORE("Kore", "Kore", "Bright & friendly"),
-    LEDA("Leda", "Leda", "Soft & playful"),
-    ZEPHYR("Zephyr", "Zephyr", "Calm & natural")
+enum class FemaleVoice(val id: String, val label: String) {
+    AOEDE("Aoede", "Aoede"),
+    KORE("Kore", "Kore"),
+    LEDA("Leda", "Leda"),
+    ZEPHYR("Zephyr", "Zephyr")
 }
 
 @Immutable
 data class ChatMessage(
-    val id: String,
+    val id: String = UUID.randomUUID().toString(),
     val isUser: Boolean,
-    val text: String,
-    val timestampLabel: String
+    val text: String
+)
+
+@Immutable
+data class ChatThread(
+    val id: String = UUID.randomUUID().toString(),
+    val title: String = "New Chat",
+    val updatedAt: Long = System.currentTimeMillis(),
+    val messages: List<ChatMessage> = emptyList()
+)
+
+@Immutable
+data class MemoryItem(
+    val id: String = UUID.randomUUID().toString(),
+    val fact: String
+)
+
+@Immutable
+data class WhiteboardState(
+    val visible: Boolean = false,
+    val title: String = "",
+    val steps: List<String> = emptyList()
 )
 
 @Immutable
@@ -55,30 +78,28 @@ data class MayaUiState(
     val assistantName: String = "Maya",
     val activeTab: MayaTab = MayaTab.HOME,
     val selectedCharacter: MayaCharacter = MayaCharacter.BOO,
-    val expression: MayaExpression = MayaExpression.WAVE,
+    val expression: MayaExpression = MayaExpression.IDLE,
     val selectedVoice: FemaleVoice = FemaleVoice.AOEDE,
+    val liveModel: String = "models/gemini-2.5-flash-native-audio-preview-09-2025",
     val apiKey: String = "",
-    val githubRepo: String = "",
+    val githubRepo: String = "thummayuvaraja/Maya",
     val isLiveConnected: Boolean = false,
-    val isListening: Boolean = false,
-    val liveCaption: String = "Tap my mic or poke me to play!",
-    val statusNote: String = "Ready",
-    val messages: List<ChatMessage> = defaultMessages(),
+    val isMicMuted: Boolean = false,
+    val voiceLevel: Float = 0f,
+    val liveCaption: String = "",
+    val threads: List<ChatThread> = listOf(ChatThread()),
+    val activeThreadId: String = "",
+    val memories: List<MemoryItem> = emptyList(),
+    val whiteboard: WhiteboardState = WhiteboardState(),
     val protectedApps: List<ProtectedApp> = defaultProtectedApps(),
-    val updateStatus: String = "v1.0.0 — Ready to check GitHub Releases"
-)
-
-fun defaultMessages(): List<ChatMessage> = listOf(
-    ChatMessage(
-        id = "welcome-1",
-        isUser = false,
-        text = "Hey! I'm Maya. Tap a character like Boo, Cloud, Mochi, or Star — or tell me \"switch to Mochi\", \"open settings\", or \"open board\" and I'll handle it myself.",
-        timestampLabel = "Now"
-    )
-)
+    val updateStatus: String = "v1.1.0"
+) {
+    val activeThread: ChatThread
+        get() = threads.firstOrNull { it.id == activeThreadId } ?: threads.first()
+}
 
 fun defaultProtectedApps(): List<ProtectedApp> = listOf(
-    ProtectedApp("com.google.android.apps.nbu.paisa.user", "Google Pay (GPay)", true),
+    ProtectedApp("com.google.android.apps.nbu.paisa.user", "Google Pay", true),
     ProtectedApp("com.phonepe.app", "PhonePe", true),
     ProtectedApp("net.one97.paytm", "Paytm", true),
     ProtectedApp("com.sbi.lotusintouch", "YONO SBI", true),
@@ -86,39 +107,97 @@ fun defaultProtectedApps(): List<ProtectedApp> = listOf(
     ProtectedApp("in.org.npci.upiapp", "BHIM UPI", true)
 )
 
-class MayaPrefs(context: Context) {
-    private val prefs = context.getSharedPreferences("maya_prefs", Context.MODE_PRIVATE)
+class MayaStore(context: Context) {
+    private val prefs = context.getSharedPreferences("maya_v11_store", Context.MODE_PRIVATE)
 
-    fun loadAssistantName(): String = prefs.getString("assistant_name", "Maya") ?: "Maya"
-    fun saveAssistantName(name: String) {
-        prefs.edit().putString("assistant_name", name.ifBlank { "Maya" }).apply()
-    }
+    fun loadName(): String = prefs.getString("name", "Maya") ?: "Maya"
+    fun saveName(v: String) = prefs.edit().putString("name", v.ifBlank { "Maya" }).apply()
 
     fun loadCharacter(): MayaCharacter {
-        val raw = prefs.getString("character", MayaCharacter.BOO.name) ?: MayaCharacter.BOO.name
+        val raw = prefs.getString("character", MayaCharacter.BOO.name)
         return MayaCharacter.entries.firstOrNull { it.name == raw } ?: MayaCharacter.BOO
     }
-
-    fun saveCharacter(character: MayaCharacter) {
-        prefs.edit().putString("character", character.name).apply()
-    }
+    fun saveCharacter(v: MayaCharacter) = prefs.edit().putString("character", v.name).apply()
 
     fun loadVoice(): FemaleVoice {
-        val raw = prefs.getString("voice", FemaleVoice.AOEDE.name) ?: FemaleVoice.AOEDE.name
+        val raw = prefs.getString("voice", FemaleVoice.AOEDE.name)
         return FemaleVoice.entries.firstOrNull { it.name == raw } ?: FemaleVoice.AOEDE
     }
+    fun saveVoice(v: FemaleVoice) = prefs.edit().putString("voice", v.name).apply()
 
-    fun saveVoice(voice: FemaleVoice) {
-        prefs.edit().putString("voice", voice.name).apply()
+    fun loadLiveModel(): String = prefs.getString(
+        "live_model",
+        "models/gemini-2.5-flash-native-audio-preview-09-2025"
+    ) ?: "models/gemini-2.5-flash-native-audio-preview-09-2025"
+    fun saveLiveModel(v: String) = prefs.edit().putString("live_model", v.trim()).apply()
+
+    fun loadApiKey(): String = prefs.getString("api_key", "") ?: ""
+    fun saveApiKey(v: String) = prefs.edit().putString("api_key", v.trim()).apply()
+
+    fun loadRepo(): String = prefs.getString("repo", "thummayuvaraja/Maya") ?: "thummayuvaraja/Maya"
+    fun saveRepo(v: String) = prefs.edit().putString("repo", v.trim()).apply()
+
+    fun loadMemories(): List<MemoryItem> {
+        val raw = prefs.getString("memories_json", null) ?: return emptyList()
+        return runCatching {
+            val arr = JSONArray(raw)
+            (0 until arr.length()).map { i ->
+                val obj = arr.getJSONObject(i)
+                MemoryItem(obj.getString("id"), obj.getString("fact"))
+            }
+        }.getOrDefault(emptyList())
     }
 
-    fun loadApiKey(): String = prefs.getString("gemini_api_key", "") ?: ""
-    fun saveApiKey(key: String) {
-        prefs.edit().putString("gemini_api_key", key.trim()).apply()
+    fun saveMemories(items: List<MemoryItem>) {
+        val arr = JSONArray()
+        items.forEach { m ->
+            arr.put(JSONObject().put("id", m.id).put("fact", m.fact))
+        }
+        prefs.edit().putString("memories_json", arr.toString()).apply()
     }
 
-    fun loadGithubRepo(): String = prefs.getString("github_repo", "") ?: ""
-    fun saveGithubRepo(repo: String) {
-        prefs.edit().putString("github_repo", repo.trim()).apply()
+    fun loadThreads(): List<ChatThread> {
+        val raw = prefs.getString("threads_json", null) ?: return listOf(ChatThread())
+        return runCatching {
+            val arr = JSONArray(raw)
+            val list = (0 until arr.length()).map { i ->
+                val obj = arr.getJSONObject(i)
+                val msgsArr = obj.optJSONArray("messages") ?: JSONArray()
+                val msgs = (0 until msgsArr.length()).map { j ->
+                    val mo = msgsArr.getJSONObject(j)
+                    ChatMessage(mo.getString("id"), mo.getBoolean("isUser"), mo.getString("text"))
+                }
+                ChatThread(
+                    id = obj.getString("id"),
+                    title = obj.optString("title", "Chat"),
+                    updatedAt = obj.optLong("updatedAt", System.currentTimeMillis()),
+                    messages = msgs
+                )
+            }
+            if (list.isEmpty()) listOf(ChatThread()) else list
+        }.getOrDefault(listOf(ChatThread()))
+    }
+
+    fun saveThreads(threads: List<ChatThread>) {
+        val arr = JSONArray()
+        threads.forEach { t ->
+            val msgsArr = JSONArray()
+            t.messages.forEach { m ->
+                msgsArr.put(
+                    JSONObject()
+                        .put("id", m.id)
+                        .put("isUser", m.isUser)
+                        .put("text", m.text)
+                )
+            }
+            arr.put(
+                JSONObject()
+                    .put("id", t.id)
+                    .put("title", t.title)
+                    .put("updatedAt", t.updatedAt)
+                    .put("messages", msgsArr)
+            )
+        }
+        prefs.edit().putString("threads_json", arr.toString()).apply()
     }
 }

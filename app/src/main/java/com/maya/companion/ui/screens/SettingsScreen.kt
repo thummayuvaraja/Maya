@@ -45,13 +45,15 @@ fun SettingsScreen(
     onSelectCharacter: (MayaCharacter) -> Unit,
     onSelectVoice: (FemaleVoice) -> Unit,
     onSaveApiKey: (String) -> Unit,
-    onSaveGithubRepo: (String) -> Unit,
+    onSaveLiveModel: (String) -> Unit,
+    onSaveRepo: (String) -> Unit,
     onToggleProtectedApp: (String) -> Unit,
     onCheckUpdates: () -> Unit
 ) {
     val scroll = rememberScrollState()
     var nameInput by remember(state.assistantName) { mutableStateOf(state.assistantName) }
-    var apiKeyInput by remember(state.apiKey) { mutableStateOf(state.apiKey) }
+    var keyInput by remember(state.apiKey) { mutableStateOf(state.apiKey) }
+    var modelInput by remember(state.liveModel) { mutableStateOf(state.liveModel) }
     var repoInput by remember(state.githubRepo) { mutableStateOf(state.githubRepo) }
 
     Column(
@@ -59,208 +61,174 @@ fun SettingsScreen(
             .fillMaxSize()
             .verticalScroll(scroll)
             .padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Spacer(modifier = Modifier.height(6.dp))
-        Text(
-            text = "Settings",
-            style = MaterialTheme.typography.headlineMedium
-        )
+        Spacer(modifier = Modifier.height(8.dp))
+        Text("Settings", style = MaterialTheme.typography.headlineMedium)
 
-        // Assistant Name
-        GlassSectionCard(title = "Assistant Name") {
-            OutlinedTextField(
-                value = nameInput,
-                onValueChange = { nameInput = it },
-                singleLine = true,
-                placeholder = { Text("Maya") },
-                colors = fieldColors(),
-                modifier = Modifier.fillMaxWidth()
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            PrimaryGlassButton("Save Name") { onSaveName(nameInput.trim()) }
-        }
-
-        // Character Selector
-        GlassSectionCard(title = "3D Companion Character") {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                MayaCharacter.entries.forEach { character ->
-                    val selected = character == state.selectedCharacter
+        SectionCard("Companion") {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                MayaCharacter.entries.forEach { ch ->
+                    val selected = ch == state.selectedCharacter
                     Box(
                         modifier = Modifier
                             .weight(1f)
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(if (selected) MayaColors.PrimaryCyan else MayaColors.GlassSurface)
-                            .clickable { onSelectCharacter(character) }
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(if (selected) MayaColors.Cyan else MayaColors.SurfaceElevated)
+                            .clickable { onSelectCharacter(ch) }
                             .padding(vertical = 10.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = character.displayName,
+                            text = ch.displayName,
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold,
-                            color = if (selected) MayaColors.Background else MayaColors.TextPrimary
+                            color = if (selected) MayaColors.Void else MayaColors.TextPrimary
+                        )
+                    }
+                }
+            }
+            Spacer(modifier = Modifier.height(10.dp))
+            OutlinedTextField(
+                value = nameInput,
+                onValueChange = { nameInput = it },
+                singleLine = true,
+                label = { Text("Name") },
+                colors = inputColors(),
+                modifier = Modifier.fillMaxWidth()
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            AccentButton("Save Name") { onSaveName(nameInput.trim()) }
+        }
+
+        SectionCard("Female Voice") {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FemaleVoice.entries.forEach { v ->
+                    val selected = v == state.selectedVoice
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(if (selected) MayaColors.Violet else MayaColors.SurfaceElevated)
+                            .clickable { onSelectVoice(v) }
+                            .padding(vertical = 10.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = v.label,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = if (selected) Color.White else MayaColors.TextPrimary
                         )
                     }
                 }
             }
         }
 
-        // Female Voice Picker
-        GlassSectionCard(title = "Female Voice (Gemini Live)") {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                FemaleVoice.entries.forEach { voice ->
-                    val selected = voice == state.selectedVoice
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(if (selected) MayaColors.PrimaryViolet.copy(alpha = 0.28f) else MayaColors.GlassSurface)
-                            .border(
-                                1.dp,
-                                if (selected) MayaColors.PrimaryCyan else MayaColors.GlassBorder,
-                                RoundedCornerShape(14.dp)
-                            )
-                            .clickable { onSelectVoice(voice) }
-                            .padding(horizontal = 14.dp, vertical = 10.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column {
-                            Text(text = voice.label, style = MaterialTheme.typography.titleMedium)
-                            Text(text = voice.vibe, style = MaterialTheme.typography.bodyMedium)
-                        }
-                        if (selected) {
-                            Text(
-                                text = "Active",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MayaColors.PrimaryCyan
-                            )
-                        }
-                    }
-                }
-            }
-        }
-
-        // Gemini API Key
-        GlassSectionCard(title = "Gemini API Key (Google AI Studio)") {
-            Text(
-                text = "Stored only on your phone — never uploaded anywhere else.",
-                style = MaterialTheme.typography.bodyMedium
-            )
-            Spacer(modifier = Modifier.height(8.dp))
+        SectionCard("Gemini Live API") {
             OutlinedTextField(
-                value = apiKeyInput,
-                onValueChange = { apiKeyInput = it },
+                value = keyInput,
+                onValueChange = { keyInput = it },
                 singleLine = true,
                 visualTransformation = PasswordVisualTransformation(),
-                placeholder = { Text("Paste AIza... key") },
-                colors = fieldColors(),
+                label = { Text("API Key") },
+                colors = inputColors(),
                 modifier = Modifier.fillMaxWidth()
             )
             Spacer(modifier = Modifier.height(8.dp))
-            PrimaryGlassButton("Save API Key") { onSaveApiKey(apiKeyInput.trim()) }
-        }
-
-        // Banking & UPI Privacy Blacklist
-        GlassSectionCard(title = "Banking & UPI Privacy Shield") {
-            Text(
-                text = "Screen reading pauses automatically whenever a protected app is open.",
-                style = MaterialTheme.typography.bodyMedium
+            OutlinedTextField(
+                value = modelInput,
+                onValueChange = { modelInput = it },
+                singleLine = true,
+                label = { Text("Live Model") },
+                colors = inputColors(),
+                modifier = Modifier.fillMaxWidth()
             )
             Spacer(modifier = Modifier.height(8.dp))
+            AccentButton("Save & Connect") {
+                onSaveApiKey(keyInput.trim())
+                onSaveLiveModel(modelInput.trim())
+            }
+        }
+
+        SectionCard("Privacy Shield") {
             state.protectedApps.forEach { app ->
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 2.dp),
+                    modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(text = app.displayName, style = MaterialTheme.typography.bodyLarge)
+                    Text(app.displayName, style = MaterialTheme.typography.bodyLarge)
                     Switch(
                         checked = app.blocked,
                         onCheckedChange = { onToggleProtectedApp(app.packageName) },
                         colors = SwitchDefaults.colors(
-                            checkedThumbColor = MayaColors.Background,
-                            checkedTrackColor = MayaColors.MintGreen
+                            checkedThumbColor = MayaColors.Void,
+                            checkedTrackColor = MayaColors.Mint
                         )
                     )
                 }
             }
         }
 
-        // 1-Tap GitHub Releases Auto-Updater
-        GlassSectionCard(title = "Auto-Updates (GitHub Releases)") {
-            Text(text = state.updateStatus, style = MaterialTheme.typography.bodyMedium)
+        SectionCard("Updates") {
+            Text(state.updateStatus, style = MaterialTheme.typography.bodyMedium)
             Spacer(modifier = Modifier.height(8.dp))
             OutlinedTextField(
                 value = repoInput,
                 onValueChange = { repoInput = it },
                 singleLine = true,
-                placeholder = { Text("username/maya-android") },
-                colors = fieldColors(),
+                label = { Text("GitHub Repo") },
+                colors = inputColors(),
                 modifier = Modifier.fillMaxWidth()
             )
             Spacer(modifier = Modifier.height(8.dp))
-            PrimaryGlassButton("Save Repo & Check Updates") {
-                onSaveGithubRepo(repoInput.trim())
+            AccentButton("Check Updates") {
+                onSaveRepo(repoInput.trim())
                 onCheckUpdates()
             }
         }
 
-        Spacer(modifier = Modifier.height(96.dp))
+        Spacer(modifier = Modifier.height(16.dp))
     }
 }
 
 @Composable
-private fun GlassSectionCard(title: String, content: @Composable () -> Unit) {
+private fun SectionCard(title: String, content: @Composable () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(20.dp))
-            .background(MayaColors.GlassCard)
+            .background(MayaColors.Surface)
             .border(1.dp, MayaColors.GlassBorder, RoundedCornerShape(20.dp))
-            .padding(16.dp)
+            .padding(14.dp)
     ) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleMedium,
-            color = MayaColors.PrimaryCyan
-        )
+        Text(title, style = MaterialTheme.typography.titleMedium, color = MayaColors.Cyan)
         Spacer(modifier = Modifier.height(10.dp))
         content()
     }
 }
 
 @Composable
-private fun PrimaryGlassButton(label: String, onClick: () -> Unit) {
+private fun AccentButton(label: String, onClick: () -> Unit) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(MayaColors.PrimaryCyan)
+            .clip(RoundedCornerShape(12.dp))
+            .background(MayaColors.Cyan)
             .clickable { onClick() }
             .padding(vertical = 11.dp),
         contentAlignment = Alignment.Center
     ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.Bold,
-            color = Color(0xFF060913)
-        )
+        Text(label, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = MayaColors.Void)
     }
 }
 
 @Composable
-private fun fieldColors() = OutlinedTextFieldDefaults.colors(
-    focusedContainerColor = MayaColors.GlassSurface,
-    unfocusedContainerColor = MayaColors.GlassSurface,
-    focusedBorderColor = MayaColors.PrimaryCyan,
+private fun inputColors() = OutlinedTextFieldDefaults.colors(
+    focusedContainerColor = MayaColors.SurfaceElevated,
+    unfocusedContainerColor = MayaColors.SurfaceElevated,
+    focusedBorderColor = MayaColors.Cyan,
     unfocusedBorderColor = MayaColors.GlassBorder,
     focusedTextColor = MayaColors.TextPrimary,
     unfocusedTextColor = MayaColors.TextPrimary
